@@ -156,7 +156,7 @@ export const MovieDetails = () => {
     music: video.music || "—",
     imdbRating: 4.5, // Mock
     svRating: 4,   // Mock
-    img: `${API_BASE_URL}${video.thumbnailUrl}`,
+    img: video.thumbnailUrl?.startsWith("/images") ? video.thumbnailUrl : `${API_BASE_URL}${video.thumbnailUrl}`,
     duration: video.duration || "—",
     id: video._id,
   } : null;

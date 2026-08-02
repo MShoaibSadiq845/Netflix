@@ -62,12 +62,18 @@ export const WatchStream = () => {
   // For backend videos: use the direct static file URL (not the protected /stream/ endpoint)
   const SAMPLE_VIDEO = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
 
+  const isProduction = window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1";
+
   let streamUrl;
   if (isStatic) {
     streamUrl = SAMPLE_VIDEO;
   } else if (video && video.videoUrl) {
-    // Use the direct static file serve path, not the protected stream endpoint
-    streamUrl = `${API_BASE_URL}${video.videoUrl}`;
+    // If we're on production Vercel, the local /uploads files don't exist. Fall back to sample video.
+    if (isProduction && video.videoUrl.startsWith("/uploads")) {
+      streamUrl = SAMPLE_VIDEO;
+    } else {
+      streamUrl = `${API_BASE_URL}${video.videoUrl}`;
+    }
   } else {
     streamUrl = SAMPLE_VIDEO;
   }
@@ -77,7 +83,7 @@ export const WatchStream = () => {
   const genre = isStatic ? staticItem?.genre : video?.genre;
   const duration = isStatic ? staticItem?.duration : video?.duration;
   const releaseYear = isStatic ? staticItem?.year : video?.releaseYear;
-  const poster = isStatic ? staticItem?.img : (video ? `${API_BASE_URL}${video.thumbnailUrl}` : null);
+  const poster = isStatic ? staticItem?.img : (video ? (video.thumbnailUrl?.startsWith("/images") ? video.thumbnailUrl : `${API_BASE_URL}${video.thumbnailUrl}`) : null);
 
   return (
     <div style={{ minHeight: "100vh", background: "#060606", color: "#fff", padding: "40px 48px" }}>

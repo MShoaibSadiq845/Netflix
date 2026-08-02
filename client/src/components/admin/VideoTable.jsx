@@ -8,7 +8,7 @@ export const VideoTable = ({ videos, onToggleVisibility }) => {
         <div key={video._id} className="sv-card" style={{ padding: 20, display: "flex", flexDirection: "column", justify: "space-between", gap: 16 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", borderRadius: 8, overflow: "hidden", background: "#000" }}>
-              <img src={`${API_BASE_URL}${video.thumbnailUrl}`} alt={video.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <img src={video.thumbnailUrl?.startsWith("/images") ? video.thumbnailUrl : `${API_BASE_URL}${video.thumbnailUrl}`} alt={video.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               <span style={{ position: "absolute", top: 8, right: 8, background: "rgba(0,0,0,0.7)", border: "1px solid rgba(255,255,255,0.15)", fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 4, color: "#ccc" }}>
                 {video.genre}
               </span>
