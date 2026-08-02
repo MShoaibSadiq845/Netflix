@@ -1,10 +1,11 @@
 import { useParams, Link } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { fetchVideoByIdApi } from "../../services/videoService";
 import { API_BASE_URL, STATIC_MOVIES, STATIC_SHOWS } from "../../utils/constants";
 import { Loader } from "../../components/common/Loader";
 import { useAuth } from "../../hooks/useAuth";
-import { ArrowLeft, Play, Pause, Volume2, VolumeX, Maximize, SkipForward, SkipBack } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import ReactPlayer from "react-player";
 
 export const WatchStream = () => {
   const { id } = useParams();
@@ -110,9 +111,16 @@ export const WatchStream = () => {
           <span>Back to Movie Details</span>
         </Link>
 
-        {/* Video Player */}
-        <div style={{ borderRadius: 16, overflow: "hidden", border: "1px solid #1c1c1c", background: "#000" }}>
-          <NativeVideoPlayer src={streamUrl} poster={poster} />
+        {/* Responsive aspect-video container for ReactPlayer */}
+        <div className="aspect-video" style={{ borderRadius: 16, overflow: "hidden", border: "1px solid #1c1c1c", background: "#000", width: "100%" }}>
+          <ReactPlayer
+            url={streamUrl}
+            controls={true}
+            width="100%"
+            height="100%"
+            light={poster || false}
+            playing={true}
+          />
         </div>
 
         {/* Video Description */}
@@ -128,158 +136,6 @@ export const WatchStream = () => {
           <p style={{ fontSize: 13, color: "#888", lineHeight: 1.7, maxWidth: 800 }}>{description}</p>
         </div>
 
-      </div>
-    </div>
-  );
-};
-
-/* ─── Native HTML5 Video Player with custom controls ─── */
-const NativeVideoPlayer = ({ src, poster }) => {
-  const videoRef = useRef(null);
-  const containerRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [videoDuration, setVideoDuration] = useState(0);
-  const [showControls, setShowControls] = useState(true);
-  const hideTimer = useRef(null);
-
-  const togglePlay = () => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (vid.paused) {
-      vid.play();
-      setIsPlaying(true);
-    } else {
-      vid.pause();
-      setIsPlaying(false);
-    }
-  };
-
-  const toggleMute = () => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    vid.muted = !vid.muted;
-    setIsMuted(vid.muted);
-  };
-
-  const seek = (e) => {
-    const vid = videoRef.current;
-    if (!vid || !videoDuration) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const pct = x / rect.width;
-    vid.currentTime = pct * videoDuration;
-  };
-
-  const skip = (seconds) => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    vid.currentTime = Math.min(Math.max(vid.currentTime + seconds, 0), videoDuration);
-  };
-
-  const toggleFullscreen = () => {
-    const el = containerRef.current;
-    if (!el) return;
-    if (!document.fullscreenElement) {
-      el.requestFullscreen();
-    } else {
-      document.exitFullscreen();
-    }
-  };
-
-  const handleMouseMove = () => {
-    setShowControls(true);
-    clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => { if (isPlaying) setShowControls(false); }, 3000);
-  };
-
-  const formatTime = (t) => {
-    if (!t || isNaN(t)) return "0:00";
-    const m = Math.floor(t / 60);
-    const s = Math.floor(t % 60);
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
-  };
-
-  const progress = videoDuration ? (currentTime / videoDuration) * 100 : 0;
-
-  return (
-    <div
-      ref={containerRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => { if (isPlaying) setShowControls(false); }}
-      style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "#000", cursor: "pointer" }}
-    >
-      <video
-        ref={videoRef}
-        src={src}
-        poster={poster}
-        style={{ width: "100%", height: "100%", objectFit: "contain" }}
-        onTimeUpdate={() => setCurrentTime(videoRef.current?.currentTime || 0)}
-        onLoadedMetadata={() => setVideoDuration(videoRef.current?.duration || 0)}
-        onEnded={() => setIsPlaying(false)}
-        onClick={togglePlay}
-        playsInline
-      />
-
-      {/* Big centre play button when paused */}
-      {!isPlaying && (
-        <div onClick={togglePlay} style={{
-          position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-          background: "rgba(0,0,0,0.35)", zIndex: 5
-        }}>
-          <div style={{
-            width: 72, height: 72, borderRadius: "50%", background: "rgba(229,0,0,0.9)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            boxShadow: "0 0 40px rgba(229,0,0,0.4)", transition: "transform 0.2s"
-          }}>
-            <Play size={32} color="#fff" fill="#fff" style={{ marginLeft: 3 }} />
-          </div>
-        </div>
-      )}
-
-      {/* Bottom control bar */}
-      <div style={{
-        position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 10,
-        background: "linear-gradient(transparent, rgba(0,0,0,0.85))",
-        padding: "40px 16px 12px", display: "flex", flexDirection: "column", gap: 8,
-        opacity: showControls ? 1 : 0, transition: "opacity 0.3s"
-      }}>
-        {/* Progress bar */}
-        <div onClick={seek} style={{
-          height: 4, background: "#333", borderRadius: 2, cursor: "pointer", position: "relative"
-        }}>
-          <div style={{ height: "100%", width: `${progress}%`, background: "#E50000", borderRadius: 2, transition: "width 0.1s" }} />
-          <div style={{
-            position: "absolute", top: -4, left: `${progress}%`, width: 12, height: 12,
-            borderRadius: "50%", background: "#E50000", transform: "translateX(-50%)",
-            boxShadow: "0 0 6px rgba(229,0,0,0.5)"
-          }} />
-        </div>
-
-        {/* Controls row */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <button onClick={togglePlay} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: 0 }}>
-              {isPlaying ? <Pause size={20} /> : <Play size={20} fill="#fff" />}
-            </button>
-            <button onClick={() => skip(-10)} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: 0 }}>
-              <SkipBack size={18} />
-            </button>
-            <button onClick={() => skip(10)} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: 0 }}>
-              <SkipForward size={18} />
-            </button>
-            <button onClick={toggleMute} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: 0 }}>
-              {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-            </button>
-            <span style={{ fontSize: 11, color: "#aaa", fontFamily: "monospace" }}>
-              {formatTime(currentTime)} / {formatTime(videoDuration)}
-            </span>
-          </div>
-          <button onClick={toggleFullscreen} style={{ background: "none", border: "none", cursor: "pointer", color: "#fff", padding: 0 }}>
-            <Maximize size={18} />
-          </button>
-        </div>
       </div>
     </div>
   );
