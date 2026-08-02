@@ -5,7 +5,7 @@ import { API_BASE_URL, STATIC_MOVIES, STATIC_SHOWS } from "../../utils/constants
 import { Loader } from "../../components/common/Loader";
 import { useAuth } from "../../hooks/useAuth";
 import { ArrowLeft } from "lucide-react";
-import ReactPlayer from "react-player";
+import ReactPlayer from 'react-player/youtube';
 
 export const WatchStream = () => {
   const { id } = useParams();
@@ -111,15 +111,14 @@ export const WatchStream = () => {
           <span>Back to Movie Details</span>
         </Link>
 
-        {/* Responsive aspect-video container for ReactPlayer */}
-        <div className="aspect-video" style={{ borderRadius: 16, overflow: "hidden", border: "1px solid #1c1c1c", background: "#000", width: "100%" }}>
+        {/* Responsive 16:9 aspect ratio container */}
+        <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "black", borderRadius: 16, overflow: "hidden", border: "1px solid #1c1c1c" }}>
           <ReactPlayer
             url={streamUrl}
             controls={true}
+            playing={true}
             width="100%"
             height="100%"
-            light={poster || false}
-            playing={true}
           />
         </div>
 
