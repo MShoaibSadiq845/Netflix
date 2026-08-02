@@ -1,8 +1,9 @@
 import { Video } from "../models/Video.js";
-import fs from "fs";
-import path from "path";
 import mongoose from "mongoose";
 
+// ──────────────────────────────────────────────────────────────────────────────
+// MOCK / SEED DATA — auto-inserted if collection is empty
+// ──────────────────────────────────────────────────────────────────────────────
 const MOCK_VIDEOS = [
   {
     title: "Avengers: Endgame",
@@ -11,7 +12,7 @@ const MOCK_VIDEOS = [
     releaseYear: 2019,
     duration: "3h 2m",
     thumbnailUrl: "/images/19.png",
-    videoUrl: "/uploads/videos/sample.mp4"
+    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
   },
   {
     title: "Spider-Man: No Way Home",
@@ -20,7 +21,7 @@ const MOCK_VIDEOS = [
     releaseYear: 2021,
     duration: "2h 28m",
     thumbnailUrl: "/images/20.png",
-    videoUrl: "/uploads/videos/sample.mp4"
+    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
   },
   {
     title: "Stranger Things",
@@ -29,7 +30,7 @@ const MOCK_VIDEOS = [
     releaseYear: 2022,
     duration: "8 Episodes",
     thumbnailUrl: "/images/43.png",
-    videoUrl: "/uploads/videos/sample.mp4"
+    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
   },
   {
     title: "City Hunter",
@@ -38,7 +39,7 @@ const MOCK_VIDEOS = [
     releaseYear: 2023,
     duration: "1h 45m",
     thumbnailUrl: "/images/24.png",
-    videoUrl: "/uploads/videos/sample.mp4"
+    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
   },
   {
     title: "Dark Series",
@@ -47,7 +48,7 @@ const MOCK_VIDEOS = [
     releaseYear: 2022,
     duration: "10 Episodes",
     thumbnailUrl: "/images/44.png",
-    videoUrl: "/uploads/videos/sample.mp4"
+    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
   },
   {
     title: "Kantara",
@@ -56,11 +57,13 @@ const MOCK_VIDEOS = [
     releaseYear: 2022,
     duration: "2h 30m",
     thumbnailUrl: "/images/40.png",
-    videoUrl: "/uploads/videos/sample.mp4"
+    videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4"
   }
 ];
 
-// Get all visible movies (with optional genre filtering)
+// ──────────────────────────────────────────────────────────────────────────────
+// GET /api/videos — list all visible videos (optional genre filter)
+// ──────────────────────────────────────────────────────────────────────────────
 export const getVideos = async (req, res) => {
   const { genre } = req.query;
 
@@ -76,14 +79,15 @@ export const getVideos = async (req, res) => {
 
   const filter = { isVisible: true };
   if (genre && genre !== "All") {
-    // case-insensitive query match
     filter.genre = { $regex: new RegExp(`^${genre}$`, "i") };
   }
   const videos = await Video.find(filter).sort({ createdAt: -1 });
   res.json(videos);
 };
 
-// Get single video details
+// ──────────────────────────────────────────────────────────────────────────────
+// GET /api/videos/:id — single video details
+// ──────────────────────────────────────────────────────────────────────────────
 export const getVideoById = async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(404).json({ message: "Video not found" });
@@ -93,31 +97,41 @@ export const getVideoById = async (req, res) => {
   else res.status(404).json({ message: "Video not found" });
 };
 
-// Upload Video + Thumbnail (Admin only)
+// ──────────────────────────────────────────────────────────────────────────────
+// POST /api/videos/upload — Create video with Cloudinary poster + external videoUrl
+// ──────────────────────────────────────────────────────────────────────────────
 export const uploadVideo = async (req, res) => {
-  const { title, description, genre, releaseYear, duration } = req.body;
+  try {
+    const { title, description, genre, releaseYear, duration, videoUrl } = req.body;
 
-  if (!req.files || !req.files.video || !req.files.thumbnail) {
-    return res.status(400).json({ message: "Please upload both video and thumbnail files" });
+    if (!title || !videoUrl) {
+      return res.status(400).json({ message: "Title and Video URL are required" });
+    }
+
+    // Cloudinary poster URL from multer-storage-cloudinary
+    const posterUrl = req.file ? req.file.path : null;
+
+    const video = await Video.create({
+      title,
+      description: description || "",
+      genre: genre || "Uncategorized",
+      releaseYear: releaseYear || new Date().getFullYear(),
+      duration: duration || "—",
+      posterUrl,
+      thumbnailUrl: posterUrl, // also set thumbnailUrl for backward compat in frontend
+      videoUrl,
+    });
+
+    res.status(201).json(video);
+  } catch (error) {
+    console.error("Upload video error:", error);
+    res.status(500).json({ message: "Failed to create video entry", error: error.message });
   }
-
-  const videoUrl = `/uploads/videos/${req.files.video[0].filename}`;
-  const thumbnailUrl = `/uploads/thumbnails/${req.files.thumbnail[0].filename}`;
-
-  const video = await Video.create({
-    title,
-    description,
-    genre,
-    releaseYear,
-    duration,
-    videoUrl,
-    thumbnailUrl,
-  });
-
-  res.status(201).json(video);
 };
 
-// Stream Video Chunking (Protected by Subscription)
+// ──────────────────────────────────────────────────────────────────────────────
+// GET /api/videos/stream/:id — redirect to external video URL
+// ──────────────────────────────────────────────────────────────────────────────
 export const streamVideo = async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(404).json({ message: "Video not found" });
@@ -125,40 +139,13 @@ export const streamVideo = async (req, res) => {
   const video = await Video.findById(req.params.id);
   if (!video) return res.status(404).json({ message: "Video not found" });
 
-  const videoPath = path.join(process.cwd(), video.videoUrl);
-  if (!fs.existsSync(videoPath)) {
-    return res.status(404).json({ message: "Video file missing on server" });
-  }
-
-  const stat = fs.statSync(videoPath);
-  const fileSize = stat.size;
-  const range = req.headers.range;
-
-  if (range) {
-    const parts = range.replace(/bytes=/, "").split("-");
-    const start = parseInt(parts[0], 10);
-    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
-    const chunksize = end - start + 1;
-    const file = fs.createReadStream(videoPath, { start, end });
-    const head = {
-      "Content-Range": `bytes ${start}-${end}/${fileSize}`,
-      "Accept-Ranges": "bytes",
-      "Content-Length": chunksize,
-      "Content-Type": "video/mp4",
-    };
-    res.writeHead(206, head);
-    file.pipe(res);
-  } else {
-    const head = {
-      "Content-Length": fileSize,
-      "Content-Type": "video/mp4",
-    };
-    res.writeHead(200, head);
-    fs.createReadStream(videoPath).pipe(res);
-  }
+  // Redirect to the external video URL
+  res.redirect(video.videoUrl);
 };
 
-// Download Video securely (entitlement verified via middleware)
+// ──────────────────────────────────────────────────────────────────────────────
+// GET /api/videos/download/:id — redirect to external URL for download
+// ──────────────────────────────────────────────────────────────────────────────
 export const downloadVideo = async (req, res) => {
   if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
     return res.status(404).json({ message: "Video not found" });
@@ -166,17 +153,6 @@ export const downloadVideo = async (req, res) => {
   const video = await Video.findById(req.params.id);
   if (!video) return res.status(404).json({ message: "Video not found" });
 
-  const videoPath = path.join(process.cwd(), video.videoUrl);
-  if (!fs.existsSync(videoPath)) {
-    return res.status(404).json({ message: "Video file missing on server" });
-  }
-
-  res.download(videoPath, `${video.title}.mp4`, (err) => {
-    if (err) {
-      console.error("Secure download error:", err);
-      if (!res.headersSent) {
-        res.status(500).json({ message: "Failed to download video file" });
-      }
-    }
-  });
+  // Redirect to external URL — browser will handle download
+  res.redirect(video.videoUrl);
 };

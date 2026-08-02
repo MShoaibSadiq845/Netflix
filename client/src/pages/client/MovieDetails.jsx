@@ -144,8 +144,16 @@ export const MovieDetails = () => {
 
   if (loading) return <Loader />;
 
-  // Resolve metadata hierarchy:
-  // 1. Check Backend Data
+  // Resolve image: prefer Cloudinary posterUrl, fall back to thumbnailUrl
+  const resolveImg = (v) => {
+    if (v.posterUrl && v.posterUrl.startsWith("http")) return v.posterUrl;
+    const thumb = v.thumbnailUrl || "";
+    if (thumb.startsWith("http")) return thumb;
+    if (thumb.startsWith("/images")) return thumb;
+    if (thumb.startsWith("/")) return `${API_BASE_URL}${thumb}`;
+    return thumb || "/images/19.png";
+  };
+
   let resolvedMovie = (!isStaticRoute && video && video.title) ? {
     title: video.title,
     year: video.releaseYear,
@@ -156,7 +164,7 @@ export const MovieDetails = () => {
     music: video.music || "—",
     imdbRating: 4.5, // Mock
     svRating: 4,   // Mock
-    img: video.thumbnailUrl?.startsWith("/images") ? video.thumbnailUrl : `${API_BASE_URL}${video.thumbnailUrl}`,
+    img: resolveImg(video),
     duration: video.duration || "—",
     id: video._id,
   } : null;

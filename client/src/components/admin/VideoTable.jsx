@@ -2,13 +2,23 @@ import { API_BASE_URL } from "../../utils/constants";
 import { Eye, EyeOff } from "lucide-react";
 
 export const VideoTable = ({ videos, onToggleVisibility }) => {
+  // Resolve image: prefer Cloudinary posterUrl, fall back to thumbnailUrl
+  const resolveImg = (v) => {
+    if (v.posterUrl && v.posterUrl.startsWith("http")) return v.posterUrl;
+    const thumb = v.thumbnailUrl || "";
+    if (thumb.startsWith("http")) return thumb;
+    if (thumb.startsWith("/images")) return thumb;
+    if (thumb.startsWith("/")) return `${API_BASE_URL}${thumb}`;
+    return thumb || "/images/19.png";
+  };
+
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }}>
       {videos?.map((video) => (
         <div key={video._id} className="sv-card" style={{ padding: 20, display: "flex", flexDirection: "column", justify: "space-between", gap: 16 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", borderRadius: 8, overflow: "hidden", background: "#000" }}>
-              <img src={video.thumbnailUrl?.startsWith("/images") ? video.thumbnailUrl : `${API_BASE_URL}${video.thumbnailUrl}`} alt={video.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <img src={resolveImg(video)} alt={video.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               <span style={{ position: "absolute", top: 8, right: 8, background: "rgba(0,0,0,0.7)", border: "1px solid rgba(255,255,255,0.15)", fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 4, color: "#ccc" }}>
                 {video.genre}
               </span>

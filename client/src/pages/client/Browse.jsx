@@ -320,15 +320,24 @@ export const Browse = () => {
   }, [selectedGenre]);
 
   // Map backend models to the UI-compatible schema
+  const resolveImg = (v) => {
+    // Prefer Cloudinary posterUrl (full https URL)
+    if (v.posterUrl && v.posterUrl.startsWith("http")) return v.posterUrl;
+    // Fall back to thumbnailUrl
+    const thumb = v.thumbnailUrl || "";
+    if (thumb.startsWith("http")) return thumb;
+    if (thumb.startsWith("/images")) return thumb; // client public asset
+    if (thumb.startsWith("/")) return `${API_BASE_URL}${thumb}`; // backend relative path
+    return thumb || "/images/19.png"; // ultimate fallback
+  };
+
   const mappedVideos = dbVideos.map((v) => ({
     id: v._id,
     title: v.title,
     description: v.description,
     genre: v.genre,
     year: v.releaseYear,
-    img: v.thumbnailUrl.startsWith("/") && !v.thumbnailUrl.startsWith("/images")
-      ? `${API_BASE_URL}${v.thumbnailUrl}`
-      : v.thumbnailUrl,
+    img: resolveImg(v),
     // Simple logic: if badge isn't explicitly defined, determine based on presence of "Premium" or default to FREE
     badge: (v.genre.toLowerCase() === "adventure" || v.title.toLowerCase().includes("dark") || v.title.toLowerCase().includes("pathaan") || v.title.toLowerCase().includes("fast")) ? "PREMIUM" : "FREE",
     duration: v.duration,

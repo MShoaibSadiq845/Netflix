@@ -59,31 +59,43 @@ export const WatchStream = () => {
 
   // Determine the video source URL
   // For static movies: use a public sample video
-  // For backend videos: use the direct static file URL (not the protected /stream/ endpoint)
+  // For backend videos: use the videoUrl directly (now an external URL)
   const SAMPLE_VIDEO = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
-
-  const isProduction = window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1";
 
   let streamUrl;
   if (isStatic) {
     streamUrl = SAMPLE_VIDEO;
   } else if (video && video.videoUrl) {
-    // If we're on production Vercel, the local /uploads files don't exist. Fall back to sample video.
-    if (isProduction && video.videoUrl.startsWith("/uploads")) {
-      streamUrl = SAMPLE_VIDEO;
-    } else {
+    // If videoUrl is already a full URL (http/https), use it directly
+    if (video.videoUrl.startsWith("http")) {
+      streamUrl = video.videoUrl;
+    } else if (video.videoUrl.startsWith("/")) {
+      // Legacy local path — prefix with API_BASE_URL (works locally, may fail on Vercel)
       streamUrl = `${API_BASE_URL}${video.videoUrl}`;
+    } else {
+      streamUrl = SAMPLE_VIDEO;
     }
   } else {
     streamUrl = SAMPLE_VIDEO;
   }
+
+  // Resolve poster image: prefer Cloudinary posterUrl, fall back to thumbnailUrl
+  const resolvePoster = (v) => {
+    if (!v) return null;
+    if (v.posterUrl && v.posterUrl.startsWith("http")) return v.posterUrl;
+    const thumb = v.thumbnailUrl || "";
+    if (thumb.startsWith("http")) return thumb;
+    if (thumb.startsWith("/images")) return thumb;
+    if (thumb.startsWith("/")) return `${API_BASE_URL}${thumb}`;
+    return thumb || null;
+  };
 
   const title = isStatic ? staticItem?.title : video?.title;
   const description = isStatic ? staticItem?.description : video?.description;
   const genre = isStatic ? staticItem?.genre : video?.genre;
   const duration = isStatic ? staticItem?.duration : video?.duration;
   const releaseYear = isStatic ? staticItem?.year : video?.releaseYear;
-  const poster = isStatic ? staticItem?.img : (video ? (video.thumbnailUrl?.startsWith("/images") ? video.thumbnailUrl : `${API_BASE_URL}${video.thumbnailUrl}`) : null);
+  const poster = isStatic ? staticItem?.img : resolvePoster(video);
 
   return (
     <div style={{ minHeight: "100vh", background: "#060606", color: "#fff", padding: "40px 48px" }}>

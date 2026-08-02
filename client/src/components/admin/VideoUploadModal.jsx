@@ -1,6 +1,6 @@
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import { Upload, X } from "lucide-react";
+import { Upload, X, Link2, Image } from "lucide-react";
 
 export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
   const formik = useFormik({
@@ -9,9 +9,9 @@ export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
       description: "",
       genre: "Action",
       releaseYear: new Date().getFullYear(),
-      duration: "120 mins",
-      video: null,
-      thumbnail: null,
+      duration: "",
+      videoUrl: "",
+      poster: null,
     },
     validationSchema: Yup.object({
       title: Yup.string().required("Title is required"),
@@ -19,15 +19,20 @@ export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
       genre: Yup.string().required("Genre is required"),
       releaseYear: Yup.number().required("Release year is required"),
       duration: Yup.string().required("Duration is required"),
-      video: Yup.mixed().required("Video file is required"),
-      thumbnail: Yup.mixed().required("Thumbnail image is required"),
+      videoUrl: Yup.string().url("Must be a valid URL").required("Video streaming URL is required"),
+      poster: Yup.mixed().required("Poster image is required"),
     }),
-    onSubmit: (values) => {
+    onSubmit: (values, { setSubmitting }) => {
       const formData = new FormData();
-      Object.keys(values).forEach((key) => {
-        formData.append(key, values[key]);
-      });
+      formData.append("title", values.title);
+      formData.append("description", values.description);
+      formData.append("genre", values.genre);
+      formData.append("releaseYear", values.releaseYear);
+      formData.append("duration", values.duration);
+      formData.append("videoUrl", values.videoUrl);
+      formData.append("poster", values.poster); // File object
       onSubmit(formData);
+      setSubmitting(false);
     },
   });
 
@@ -39,7 +44,7 @@ export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
       zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16
     }}>
       <div className="sv-card" style={{
-        width: "100%", maxWidth: 500, padding: 32, position: "relative",
+        width: "100%", maxWidth: 520, padding: 32, position: "relative",
         background: "#141414", border: "1px solid #262626", maxHeight: "90vh", overflowY: "auto"
       }}>
         
@@ -57,8 +62,8 @@ export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
             <Upload className="w-5 h-5 text-[#a855f7]" />
           </div>
           <div>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Upload New Video</h2>
-            <p style={{ fontSize: 11, color: "#666" }}>Add movie or show metadata &amp; file streams</p>
+            <h2 style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>Upload New Movie</h2>
+            <p style={{ fontSize: 11, color: "#666" }}>Poster via Cloudinary &bull; Video via external URL</p>
           </div>
         </div>
 
@@ -129,7 +134,7 @@ export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
                 name="duration"
                 onChange={formik.handleChange}
                 value={formik.values.duration}
-                placeholder="120 mins"
+                placeholder="2h 30m"
                 className="sv-input"
               />
               {formik.touched.duration && formik.errors.duration && (
@@ -138,37 +143,39 @@ export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
             </div>
           </div>
 
-          {/* Thumbnail */}
+          {/* Poster Image (uploaded to Cloudinary) */}
           <div>
-            <label style={{ fontSize: 11, color: "#888", marginBottom: 6, display: "block" }}>Thumbnail Image</label>
+            <label style={{ fontSize: 11, color: "#888", marginBottom: 6, display: "flex", alignItems: "center", gap: 4 }}>
+              <Image size={12} /> Poster Image <span style={{ color: "#555" }}>(uploaded to Cloudinary)</span>
+            </label>
             <input
               type="file"
               accept="image/*"
-              onChange={(e) => formik.setFieldValue("thumbnail", e.currentTarget.files[0])}
+              onChange={(e) => formik.setFieldValue("poster", e.currentTarget.files[0])}
               style={{
                 width: "100%", background: "#1A1A1A", border: "1px dashed #262626",
                 borderRadius: 8, padding: 10, color: "#ccc", fontSize: 12
               }}
             />
-            {formik.touched.thumbnail && formik.errors.thumbnail && (
-              <span style={{ fontSize: 11, color: "#E50000", marginTop: 4, display: "block" }}>{formik.errors.thumbnail}</span>
+            {formik.touched.poster && formik.errors.poster && (
+              <span style={{ fontSize: 11, color: "#E50000", marginTop: 4, display: "block" }}>{formik.errors.poster}</span>
             )}
           </div>
 
-          {/* Video */}
+          {/* Video Streaming URL (external link) */}
           <div>
-            <label style={{ fontSize: 11, color: "#888", marginBottom: 6, display: "block" }}>Video Stream File (MP4)</label>
+            <label style={{ fontSize: 11, color: "#888", marginBottom: 6, display: "flex", alignItems: "center", gap: 4 }}>
+              <Link2 size={12} /> Video Streaming URL <span style={{ color: "#555" }}>(YouTube, Drive, direct MP4)</span>
+            </label>
             <input
-              type="file"
-              accept="video/*"
-              onChange={(e) => formik.setFieldValue("video", e.currentTarget.files[0])}
-              style={{
-                width: "100%", background: "#1A1A1A", border: "1px dashed #262626",
-                borderRadius: 8, padding: 10, color: "#ccc", fontSize: 12
-              }}
+              name="videoUrl"
+              onChange={formik.handleChange}
+              value={formik.values.videoUrl}
+              placeholder="https://example.com/movie.mp4"
+              className="sv-input"
             />
-            {formik.touched.video && formik.errors.video && (
-              <span style={{ fontSize: 11, color: "#E50000", marginTop: 4, display: "block" }}>{formik.errors.video}</span>
+            {formik.touched.videoUrl && formik.errors.videoUrl && (
+              <span style={{ fontSize: 11, color: "#E50000", marginTop: 4, display: "block" }}>{formik.errors.videoUrl}</span>
             )}
           </div>
 
@@ -184,7 +191,7 @@ export const VideoUploadModal = ({ isOpen, onClose, onSubmit }) => {
             onMouseEnter={e => e.target.style.background = "#9333ea"}
             onMouseLeave={e => e.target.style.background = "#a855f7"}
           >
-            {formik.isSubmitting ? "Uploading file structures..." : "Upload Video Content"}
+            {formik.isSubmitting ? "Uploading to Cloudinary..." : "Upload Movie"}
           </button>
         </form>
       </div>

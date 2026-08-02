@@ -3,7 +3,7 @@ import { getVideos, getVideoById, uploadVideo, streamVideo, downloadVideo } from
 import { protect } from "../middlewares/auth.middleware.js";
 import { adminOnly } from "../middlewares/role.middleware.js";
 import { checkSubscription } from "../middlewares/subscription.middleware.js";
-import { upload } from "../config/multer.js";
+import { posterUpload } from "../config/cloudinary.js";
 
 const router = express.Router();
 
@@ -18,15 +18,12 @@ router.get("/download/:id", protect, checkSubscription, downloadVideo);
 // Generic single video — MUST be last so /stream/:id and /download/:id match first
 router.get("/:id", getVideoById);
 
-// Upload route protected by Admin check
+// Upload route — Admin only, single poster image via Cloudinary
 router.post(
   "/upload",
   protect,
   adminOnly,
-  upload.fields([
-    { name: "video", maxCount: 1 },
-    { name: "thumbnail", maxCount: 1 },
-  ]),
+  posterUpload.single("poster"),
   uploadVideo
 );
 
