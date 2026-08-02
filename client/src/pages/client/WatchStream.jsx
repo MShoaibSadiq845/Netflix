@@ -5,7 +5,6 @@ import { API_BASE_URL, STATIC_MOVIES, STATIC_SHOWS } from "../../utils/constants
 import { Loader } from "../../components/common/Loader";
 import { useAuth } from "../../hooks/useAuth";
 import { ArrowLeft } from "lucide-react";
-import ReactPlayer from 'react-player';
 
 export const WatchStream = () => {
   const { id } = useParams();
@@ -14,11 +13,19 @@ export const WatchStream = () => {
   const [video, setVideo] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const isStatic = id.startsWith("m") || id.startsWith("s");
+  const isStatic = id.startsWith("m") || id.startsWith("s") || id === "kantara";
 
   // Also check local PROTOTYPE lookup for "kantara" style IDs
   const staticItem = isStatic
-    ? (STATIC_MOVIES.find(m => m.id === id) || STATIC_SHOWS.find(s => s.id === id))
+    ? (STATIC_MOVIES.find(m => m.id === id) || STATIC_SHOWS.find(s => s.id === id) || {
+      id: "kantara",
+      title: "Kantara",
+      year: 2022,
+      description: "A fiery young man clashes with an unforgiving forest officer in a south Indian village where spirituality, fate and folklore rule the lands.",
+      genre: ["Action", "Adventure"],
+      duration: "2h 30m",
+      videoUrl: "https://www.youtube.com/watch?v=fRBho6SZ2-Y"
+    })
     : null;
 
   useEffect(() => {
@@ -59,19 +66,15 @@ export const WatchStream = () => {
   }
 
   // Determine the video source URL
-  // For static movies: use a public sample video
-  // For backend videos: use the videoUrl directly (now an external URL)
-  const SAMPLE_VIDEO = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+  const SAMPLE_VIDEO = "https://www.youtube.com/watch?v=fRBho6SZ2-Y";
 
   let streamUrl;
   if (isStatic) {
-    streamUrl = SAMPLE_VIDEO;
+    streamUrl = staticItem?.videoUrl || SAMPLE_VIDEO;
   } else if (video && video.videoUrl) {
-    // If videoUrl is already a full URL (http/https), use it directly
     if (video.videoUrl.startsWith("http")) {
       streamUrl = video.videoUrl;
     } else if (video.videoUrl.startsWith("/")) {
-      // Legacy local path — prefix with API_BASE_URL (works locally, may fail on Vercel)
       streamUrl = `${API_BASE_URL}${video.videoUrl}`;
     } else {
       streamUrl = SAMPLE_VIDEO;
@@ -80,15 +83,19 @@ export const WatchStream = () => {
     streamUrl = SAMPLE_VIDEO;
   }
 
-  // Resolve poster image: prefer Cloudinary posterUrl, fall back to thumbnailUrl
-  const resolvePoster = (v) => {
-    if (!v) return null;
-    if (v.posterUrl && v.posterUrl.startsWith("http")) return v.posterUrl;
-    const thumb = v.thumbnailUrl || "";
-    if (thumb.startsWith("http")) return thumb;
-    if (thumb.startsWith("/images")) return thumb;
-    if (thumb.startsWith("/")) return `${API_BASE_URL}${thumb}`;
-    return thumb || null;
+  // Helper to convert YouTube URL to Embed format for iframe
+  const getYouTubeEmbedUrl = (url) => {
+    if (!url) return '';
+    if (url.includes('/embed/')) return url;
+
+    let videoId = '';
+    if (url.includes('v=')) {
+      videoId = url.split('v=')[1]?.split('&')[0];
+    } else if (url.includes('youtu.be/')) {
+      videoId = url.split('youtu.be/')[1]?.split('?')[0];
+    }
+
+    return videoId ? `https://www.youtube.com/embed/${videoId}?autoplay=1` : url;
   };
 
   const title = isStatic ? staticItem?.title : video?.title;
@@ -96,7 +103,8 @@ export const WatchStream = () => {
   const genre = isStatic ? staticItem?.genre : video?.genre;
   const duration = isStatic ? staticItem?.duration : video?.duration;
   const releaseYear = isStatic ? staticItem?.year : video?.releaseYear;
-  const poster = isStatic ? staticItem?.img : resolvePoster(video);
+
+  const isYouTube = streamUrl.includes("youtube.com") || streamUrl.includes("youtu.be");
 
   return (
     <div style={{ minHeight: "100vh", background: "#060606", color: "#fff", padding: "40px 48px" }}>
@@ -113,13 +121,22 @@ export const WatchStream = () => {
 
         {/* Responsive 16:9 aspect ratio container */}
         <div style={{ position: "relative", width: "100%", aspectRatio: "16/9", background: "black", borderRadius: 16, overflow: "hidden", border: "1px solid #1c1c1c" }}>
-          <ReactPlayer
-            url={streamUrl}
-            controls={true}
-            playing={true}
-            width="100%"
-            height="100%"
-          />
+          {isYouTube ? (
+            <iframe
+              style={{ width: "100%", height: "100%", border: "0" }}
+              src={getYouTubeEmbedUrl(streamUrl)}
+              title={title || "StreamVibe Player"}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            ></iframe>
+          ) : (
+            <video
+              src={streamUrl}
+              controls
+              autoPlay
+              style={{ width: "100%", height: "100%", objectFit: "contain" }}
+            />
+          )}
         </div>
 
         {/* Video Description */}
