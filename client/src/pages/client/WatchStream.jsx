@@ -24,7 +24,7 @@ export const WatchStream = () => {
       description: "A fiery young man clashes with an unforgiving forest officer in a south Indian village where spirituality, fate and folklore rule the lands.",
       genre: ["Action", "Adventure"],
       duration: "2h 30m",
-      videoUrl: "https://www.youtube.com/watch?v=fRBho6SZ2-Y"
+      videoUrl: "https://www.youtube.com/watch?v=fRBho6SZ2-Y&t=20s"
     })
     : null;
 
@@ -65,37 +65,58 @@ export const WatchStream = () => {
     );
   }
 
-  // Determine the video source URL
-  const SAMPLE_VIDEO = "https://www.youtube.com/watch?v=fRBho6SZ2-Y";
+  // Determine the video source URL with timestamp support
+  const DEFAULT_YOUTUBE_URL = "https://www.youtube.com/watch?v=fRBho6SZ2-Y&t=20s";
 
   let streamUrl;
   if (isStatic) {
-    streamUrl = staticItem?.videoUrl || SAMPLE_VIDEO;
+    streamUrl = staticItem?.videoUrl || DEFAULT_YOUTUBE_URL;
   } else if (video && video.videoUrl) {
     if (video.videoUrl.startsWith("http")) {
       streamUrl = video.videoUrl;
     } else if (video.videoUrl.startsWith("/")) {
       streamUrl = `${API_BASE_URL}${video.videoUrl}`;
     } else {
-      streamUrl = SAMPLE_VIDEO;
+      streamUrl = DEFAULT_YOUTUBE_URL;
     }
   } else {
-    streamUrl = SAMPLE_VIDEO;
+    streamUrl = DEFAULT_YOUTUBE_URL;
   }
 
-  // Helper to convert YouTube URL to Embed format for iframe
+  // Helper to convert YouTube URL to Embed format (Supports timestamps like &t=20s)
   const getYouTubeEmbedUrl = (url) => {
     if (!url) return '';
     if (url.includes('/embed/')) return url;
 
     let videoId = '';
-    if (url.includes('v=')) {
-      videoId = url.split('v=')[1]?.split('&')[0];
-    } else if (url.includes('youtu.be/')) {
-      videoId = url.split('youtu.be/')[1]?.split('?')[0];
+    let startTime = '';
+
+    try {
+      const urlObj = new URL(url.startsWith('http') ? url : `https://${url}`);
+      videoId = urlObj.searchParams.get('v');
+      if (!videoId && urlObj.hostname === 'youtu.be') {
+        videoId = urlObj.pathname.slice(1);
+      }
+      const tParam = urlObj.searchParams.get('t');
+      if (tParam) {
+        const cleanTime = tParam.replace('s', '');
+        startTime = `&start=${cleanTime}`;
+      }
+    } catch (e) {
+      if (url.includes('v=')) {
+        videoId = url.split('v=')[1]?.split('&')[0];
+      } else if (url.includes('youtu.be/')) {
+        videoId = url.split('youtu.be/')[1]?.split('?')[0];
+      }
+      if (url.includes('t=')) {
+        const tPart = url.split('t=')[1]?.split('&')[0];
+        if (tPart) {
+          startTime = `&start=${tPart.replace('s', '')}`;
+        }
+      }
     }
 
-    return videoId ? `https://www.youtube.com/embed/${videoId}?autoplay=1` : url;
+    return videoId ? `https://www.youtube.com/embed/${videoId}?autoplay=1${startTime}` : url;
   };
 
   const title = isStatic ? staticItem?.title : video?.title;
