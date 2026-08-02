@@ -5,7 +5,7 @@ import { API_BASE_URL, STATIC_MOVIES, STATIC_SHOWS } from "../../utils/constants
 import { Loader } from "../../components/common/Loader";
 import { useAuth } from "../../hooks/useAuth";
 import { ArrowLeft } from "lucide-react";
-import ReactPlayer from 'react-player/youtube';
+import ReactPlayer from 'react-player';
 
 export const WatchStream = () => {
   const { id } = useParams();
